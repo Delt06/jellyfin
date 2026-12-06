@@ -718,13 +718,17 @@ namespace Emby.Server.Implementations.Session
                 return null;
             }
 
-            var item = session.FullNowPlayingItem;
-            if (item is not null && item.Id.Equals(itemId))
+            // Always resolve through the library manager instead of reusing session.FullNowPlayingItem.
+            // Playback start, progress and stop read the item's user data, modify it and save every field
+            // back. Types the library manager does not cache (e.g. Audio) get a new instance per lookup, so
+            // an instance held for the whole playback carries the user data from when playback started, and
+            // each progress report would overwrite changes made meanwhile through another instance, such as
+            // marking the playing track as a favorite. For cached types this returns the shared instance.
+            var item = _libraryManager.GetItemById(itemId) ?? session.FullNowPlayingItem;
+            if (item is not null && !item.Id.Equals(itemId))
             {
-                return item;
+                item = null;
             }
-
-            item = _libraryManager.GetItemById(itemId);
 
             session.FullNowPlayingItem = item;
 
